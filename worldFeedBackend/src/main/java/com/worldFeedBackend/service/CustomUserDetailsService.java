@@ -4,6 +4,7 @@ package com.worldFeedBackend.service;
 import com.worldFeedBackend.model.User;
 import com.worldFeedBackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -22,8 +23,14 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         return org.springframework.security.core.userdetails.User
             .withUsername(user.getUsername())
-            .password(user.getPassword()) // već enkodiran sa BCrypt
-            .roles(user.getRole().replace("ROLE_", "")) // ukloni prefiks ROLE_ ako si ga već dodao
+            .password(user.getPassword())
+            .authorities(user.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .toArray(String[]::new))
+            .accountExpired(!user.isAccountNonExpired())
+            .accountLocked(!user.isAccountNonLocked())
+            .credentialsExpired(!user.isCredentialsNonExpired())
+            .disabled(!user.isEnabled())
             .build();
     }
 }

@@ -10,13 +10,23 @@ import org.springframework.stereotype.Service;
 public class UserService {
     private final UserRepository userRepository;
 
-    public User findUserByUsername(String username) {
+    public User findByUsernameOrEmail(String login) {
+        return userRepository.findByUsernameOrEmail(login, login)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    public User findByUsername(String username) {
         return userRepository.findByUsername(username)
+            .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    public User findByEmail(String email) {
+        return userRepository.findByEmail(email)
             .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     public User findById(Long id) {
         return userRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("User nof found by id"));
+            .orElseThrow(() -> new RuntimeException("User not found"));
     }
 }

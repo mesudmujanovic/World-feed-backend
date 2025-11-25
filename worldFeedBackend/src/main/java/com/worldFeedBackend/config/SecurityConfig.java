@@ -34,8 +34,6 @@ public class SecurityConfig {
             .cors(Customizer.withDefaults())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/mining/start/**").permitAll()
-                .requestMatchers("/api/mining/user/**").permitAll()
                 .anyRequest().authenticated()
             )
             .sessionManagement(sess ->
@@ -49,9 +47,9 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(
-            "http://localhost",       // za Capacitor WebView
-            "http://localhost:4200",  // za Angular dev server
-            "http://10.0.2.2"         // Android emulator pristup
+            "http://localhost",
+            "http://localhost:4200",
+            "http://10.0.2.2"
         ));        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

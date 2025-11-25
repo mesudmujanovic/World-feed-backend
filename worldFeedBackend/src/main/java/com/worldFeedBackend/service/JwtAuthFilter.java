@@ -30,17 +30,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        // 🚨 Preskoči rute koje su javne (ne traže token)
-        if (path.startsWith("/api/auth")
-            || path.startsWith("/api/mining/start")
-            || path.startsWith("/api/mining/user")) {
+        if (path.startsWith("/api/auth")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         final String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            // Ako nema tokena za rute koje traže autentifikaciju → blokiraj
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return;
         }

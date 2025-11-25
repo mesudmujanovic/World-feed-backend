@@ -1,0 +1,311 @@
+🌍 DUBINSKA ARHITEKTURA ZA 10K+ ZAHTEVA U SEKUNDI
+Evo kompletne arhitekture koja će da podnese ogromno opterećenje. Idemo sloj po sloj:
+
+🏗️ ARHITEKTURNI KOSTUR - 6 SLOJEVA
+1. 🇷🇸 LOAD BALANCER SLOJ
+bash
+# ALATI: NGINX / AWS ALB / Cloudflare Load Balancer
+# SVrha: Distribucija zahteva na multiple instance
+
+BEZ OVOGA: Jedan server prima sve zahteve → CPU 100% → aplikacija pada
+SA OVIM: Zahtevi se ravnomerno dele na 10+ instanci
+2. 🔥 APPLICATION SLOJ
+bash
+# SPRING BOOT SA OPTIMIZACIJAMA:
+- Spring WebFlux (reaktivno programiranje)
+- Netty umesto Tomcat servera
+- Connection pooling (HikariCP)
+- Graceful shutdown
+- Health checks
+
+# KONFIGURACIJA:
+server.tomcat.max-threads=200 → server.netty.connection-timeout=30s
+spring.datasource.hikari.maximum-pool-size=20 (po instanci)
+3. ⚡ CACHING SLOJ - NAJVAŽNIJI!
+bash
+# REDIS CLUSTER (ne single instance)
+- Redis Cluster sa 6 čvorova (3 master, 3 replica)
+- Redis Sentinel za failover
+- Spring Data Redis sa connection pooling
+
+# ŠTA SE KEŠIRA:
+✅ Cele HTTP odgovore (Video feed, user profile)
+✅ Session podatke  
+✅ Rate limiting brojače
+✅ Geolokacione upite
+4. 🗄️ DATABASE SLOJ
+bash
+# POSTGRESQL CLUSTER:
+- Primary → Replica 1 → Replica 2 (čitaju se svi replica)
+- PgBouncer za connection pooling
+- Database partitioning po regionima
+
+# POSTGIS za geolokaciju:
+CREATE INDEX videos_geo_idx ON videos USING GIST(location);
+5. 📊 ASINHRONI SLOJ
+bash
+# KAFKA CLUSTER - za obradu koja ne mora odmah:
+- Video upload processing
+- Analytics events
+- Notification sending
+- Background jobs
+
+# SPRING KAFKA konfiguracija:
+spring.kafka.consumer.concurrency=10 (parallel consumers)
+6. 📡 MONITORING SLOJ
+bash
+# PROMETHEUS + GRAFANA:
+- Metrike: requests/sec, response time, error rate
+- Database metrike: connections, slow queries
+- Redis metrike: memory usage, hit rate
+- Kafka metrike: lag, throughput
+🎯 DETALJNA IMPLEMENTACIJA SVAKOG SLOJA
+LOAD BALANCER KONFIGURACIJA (NGINX)
+nginx
+# nginx.conf
+upstream backend {
+    least_conn;  # Bolje od round-robin
+    server app1.example.com:8080 max_fails=3 fail_timeout=30s;
+    server app2.example.com:8080 max_fails=3 fail_timeout=30s;
+    # ... 10+ instanci
+}
+
+server {
+    listen 80;
+    
+    location /api/ {
+        proxy_pass http://backend;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+        
+        # Rate limiting
+        limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+        limit_req zone=api burst=20 nodelay;
+    }
+}
+SPRING BOOT OPTIMIZACIJA
+yaml
+# application.yml
+server:
+  netty:
+    connection-timeout: 30s
+    idle-timeout: 60s
+    
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 300000
+      
+  redis:
+    cluster:
+      nodes:
+        - redis1:6379
+        - redis2:6379
+        - redis3:6379
+    lettuce:
+      pool:
+        max-active: 20
+        max-idle: 10
+REDIS KESIRANJE - AGGRESIVNO
+java
+@Service
+public class VideoFeedService {
+    
+    // KEŠIRAJ CELI FEED NA 5 MINUTA
+    @Cacheable(value = "locationFeed", key = "#lat + '-' + #lng + '-' + #page", 
+               ttl = 300)
+    public List<VideoDTO> getVideosByLocation(double lat, double lng, int page) {
+        // Ovo se poziva SAMO ako nema u kešu
+        return videoRepository.findVideosNearLocation(lat, lng, page);
+    }
+    
+    // KEŠIRAJ USER PROFILE NA 30 MINUTA
+    @Cacheable(value = "userProfile", key = "#userId", ttl = 1800)
+    public UserProfile getUserProfile(Long userId) {
+        return userRepository.findUserWithStats(userId);
+    }
+}
+DATABASE OPTIMIZACIJA
+sql
+-- PARTITIONING PO REGIONIMA
+CREATE TABLE videos_europe PARTITION OF videos 
+    FOR VALUES IN ('serbia', 'croatia', 'bosnia');
+
+CREATE TABLE videos_asia PARTITION OF videos 
+    FOR VALUES IN ('japan', 'korea', 'china');
+
+-- GEOSPATIAL INDEX
+CREATE INDEX videos_location_idx ON videos USING GIST(location);
+
+-- COMPOSITE INDEX za česte upite
+CREATE INDEX videos_city_trending_idx ON videos(city, trending_score DESC, created_at DESC);
+KAFKA ZA ASINHRONE OPERACIJE
+java
+@Component
+public class VideoUploadProcessor {
+    
+    @Async
+    @KafkaListener(topics = "video-upload", concurrency = "10")
+    public void processVideoUpload(VideoUploadEvent event) {
+        // 1. Kompresuj video
+        // 2. Generiši thumbnail
+        // 3. Extract metadata
+        // 4. Snimi u bazu
+        // OVO SE DEŠAVA U POZADINI - korisnik dobija odgovor odmah!
+    }
+}
+
+// Video upload endpoint vrati 202 Accepted odmah
+@PostMapping("/upload")
+public ResponseEntity<?> uploadVideo(@RequestBody VideoUploadRequest request) {
+    kafkaTemplate.send("video-upload", createUploadEvent(request));
+    return ResponseEntity.accepted().body("Video je u procesuiranju");
+}
+🔧 ALATI KOJE MORAS DA KORISTIŠ
+ZA DEPLOYMENT:
+bash
+✅ Docker + Docker Compose (lokalni razvoj)
+✅ Kubernetes (produkcija)
+✅ GitHub Actions (CI/CD)
+✅ AWS ECS / Google Cloud Run (managed containers)
+ZA BAZU:
+bash
+✅ PostgreSQL 14+ sa PostGIS
+✅ PgBouncer (connection pooling)
+✅ PostgreSQL replicas za čitanje
+ZA KEŠIRANJE:
+bash
+✅ Redis Cluster (ne single instance!)
+✅ Redis Sentinel (auto-failover)
+✅ Spring Data Redis
+ZA MESSAGE QUEUE:
+bash
+✅ Apache Kafka (za visoku propusnost)
+✅ Spring Kafka
+✅ Kafka Connect (ako treba integracija)
+ZA MONITORING:
+bash
+✅ Prometheus (metrike)
+✅ Grafana (dashboard)
+✅ Spring Boot Actuator
+✅ Micrometer
+💡 KAKO OVO REŠAVA 10K ZAHTEVA:
+SCENARIO: 10,000 korisnika istovremeno traži video feed
+bash
+1. 🎯 NGINX primi 10,000 zahteva
+2. 🎯 Podeli na 10 Spring Boot instanci → 1,000 po instanci
+3. 🎯 80% zahteva se SERVIRA IZ REDIS-A → samo 2,000 zahteva dođe do baze
+4. 🎯 Baza dobije 2,000 upita → raspodeli na 3 replica → ~666 po bazi
+5. 🎯 Svi korisnici dobiju odgovor u < 500ms
+BEZ OVE ARHITEKTURE:
+bash
+1. 💀 Jedan server primi 10,000 zahteva
+2. 💀 10,000 upita ka bazi
+3. 💀 Baza pukne na ~1,000 konekcija
+4. 💀 Aplikacija se ruši, korisnici vide greške
+🚀 IMPLEMENTACIONI PLAN KORAK PO KORAK
+NEDELJA 1-2: Osnovna arhitektura
+bash
+✅ Spring Boot + Docker
+✅ PostgreSQL sa osnovnim entitetima
+✅ Redis caching za User profile
+✅ NGINX load balancer
+NEDELJA 3-4: Scalability layer
+bash
+✅ Redis Cluster setup
+✅ Database replication
+✅ Kafka za async processing
+✅ Monitoring setup
+NEDELJA 5-6: Optimization
+bash
+✅ Database partitioning
+✅ Advanced caching strategies
+✅ Rate limiting
+✅ Load testing
+💎 ZAŠTIĆENI ENDPOINTI PRIMERI:
+java
+@RestController
+public class VideoController {
+    
+    @GetMapping("/api/videos/feed")
+    @Cacheable("videoFeed") // ← SERVIRA SE IZ REDIS-A
+    public List<VideoDTO> getVideoFeed( 
+        @RequestParam double lat, 
+        @RequestParam double lng,
+        @RequestParam int page) {
+        // Ovo se poziva SAMO kada nema u kešu
+        return videoService.getVideosNearLocation(lat, lng, page);
+    }
+    
+    @PostMapping("/api/videos/upload") 
+    @RateLimit(requests = 10, duration = 60) // ← 10 uploada u minuti
+    public ResponseEntity<?> uploadVideo(@RequestBody VideoUploadRequest request) {
+        // Brzo snimi basic info, šalji na Kafka za procesiranje
+        kafkaTemplate.send("video-upload", request);
+        return ResponseEntity.accepted().build();
+    }
+}
+📊 MONITORING METRIKE KOJE MORAŠ DA PRATIŠ:
+bash
+📈 Requests per second (target: 10,000+)
+📈 Response time p95 (target: < 500ms)
+📈 Error rate (target: < 0.1%)
+📈 Redis hit rate (target: > 80%)
+📈 Database connections (target: < 80% max)
+📈 Kafka consumer lag (target: < 100 messages)
+
+
+ Ovo je REVOLUCIONARAN koncept! Evo detaljne razrade:
+
+ 🌍 CORE FUNKCIONALNOSTI:
+ 🗺️ INTERFEJS:
+ 3-NIVO MAPA: Svetska mapa → Država → Grad
+
+ GOOGLE MAPS + TIKTOK UI kombinacija
+
+ LIVE PREVIEW: Hover preko grada vidi broj trenutnih snimaka
+
+ TRENDING LOKACIJE: Istaknuti "vrući spotovi"
+
+ 📱 KORISNIČKI TOK:
+ Otvaranje app → Puna svetska mapa
+
+ Klik na Srbiju → Zoom na Srbiju, gradovi se istaknu
+
+ Klik na Beograd → Grid trenutnih snimaka
+
+ Swipe gore-dole kao TikTok za različite snimke iz istog grada
+
+ 🎥 SNIMANJE:
+ Max 10 sekundi automatski
+
+ GPS automatski detektuje lokaciju
+
+ Moderacija pre objavljivanja (AI + human)
+
+ Watermark sa tačnom vremenskom oznakom
+
+ 🚀 VIRALNI MOMENTI:
+ 🎪 SPECIJALNI DOGADJAJI:
+ text
+ 🎆 "Novogodišnje slavlje u Sydney-u LIVE"
+ ⚽ "Finale Lige Šampiona ispred stadiona"
+ 🎵 "Coachella backstage trenutak"
+ 🌅 "Sunrise na Himalajima SADA"
+ 🌎 KULTURNE KOMBINACIJE:
+ "Kafa u Istanbulu u 8h vs kafa u NYC u 8h"
+
+ "Noćni život Tokyo vs Madrid"
+
+ "Vreme u različitim delovima sveta SADA"
+ 📈 GROWTH HACKS:
+ "Where in the world?" daily challenge
+
+ City leaderboards po aktivnosti
+
+ Local ambassador program
+
+ Integration sa turističkim agencijama
