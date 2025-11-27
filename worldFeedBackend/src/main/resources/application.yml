@@ -35,10 +35,6 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
-# Opciono: Server port
-server:
-  port: 8080
-
 # Logging za debug
 logging:
   level:

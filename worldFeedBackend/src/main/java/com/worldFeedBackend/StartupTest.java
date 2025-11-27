@@ -18,7 +18,6 @@ public class StartupTest implements CommandLineRunner {
     public void run(String... args) throws Exception {
         System.out.println("🚀 TESTIRAM KONEKCIJU SA REDPANDA...");
 
-        // Jednostavnija verzija - Spring Boot automatski konvertuje
         try {
             kafkaTemplate.send("connection-test", "Aplikacija je uspešno povezana! " + new Date());
             System.out.println("✅ PORUKA USPEŠNO POSLATA!");
