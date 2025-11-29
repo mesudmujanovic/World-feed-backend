@@ -21,8 +21,8 @@ public class View {
     @JoinColumn(name = "video_id", nullable = false)
     private Video video;
 
-    private Double watchDuration; // Koliko dugo je gledao
-    private boolean completed; // Da li je pogledao do kraja
+    private Double watchDuration;
+    private boolean completed;
 
     @CreationTimestamp
     private LocalDateTime viewedAt;

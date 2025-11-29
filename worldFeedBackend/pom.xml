@@ -58,6 +58,11 @@
 			<version>1.19.0</version>
 		</dependency>
 
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+
 		<!-- OSTALE ZAVISNOSTI -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -37,7 +37,8 @@ public class Video {
     private String country;
 
     private String caption;
-
+    private Double latitude;
+    private Double longitude;
     private Integer viewCount = 0;
     private Integer likeCount = 0;
     private Integer shareCount = 0;
@@ -56,7 +57,7 @@ public class Video {
     private LocalDateTime createdAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "user_id", nullable = true)
     private User user;
 
     @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
