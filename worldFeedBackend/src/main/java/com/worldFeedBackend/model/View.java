@@ -17,7 +17,9 @@ public class View {
     @ManyToOne(fetch = FetchType.LAZY)
     private User user;
 
-
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "video_id", nullable = false)
+    private Video video;
 
     private Double watchDuration; // Koliko dugo je gledao
     private boolean completed; // Da li je pogledao do kraja

@@ -17,7 +17,9 @@ public class Share {
     @ManyToOne(fetch = FetchType.LAZY)
     private User user;
 
-
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "video_id", nullable = false) // ✅ DODAJ OVO!
+    private Video video;
 
     private String platform; // "instagram", "tiktok", "twitter", "whatsapp"
     private Integer sharesCount = 1; // Može deliti više puta

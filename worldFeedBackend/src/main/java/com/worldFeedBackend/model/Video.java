@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+
+@Entity
 @Table(name = "videos")
 @Data
 @NoArgsConstructor
@@ -21,55 +23,43 @@ public class Video {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Content
     @Column(nullable = false)
     private String videoUrl;
     private String thumbnailUrl;
 
     @Column(nullable = false)
-    private Double duration; // 5-10 sekundi
+    private Double duration;
 
-    // 🗺️ LOCATION - OVO JE SRŽ WORLD FEED!
     @Column(columnDefinition = "GEOMETRY(Point, 4326)", nullable = false)
     private Point location;
     private String address;
     private String city;
     private String country;
 
-    // Metadata
     private String caption;
-    private String[] hashtags;
 
-    // 🎯 VIRAL METRICS - PRAĆENJE ŠIRENJA!
     private Integer viewCount = 0;
     private Integer likeCount = 0;
-    private Integer shareCount = 0;          // Koliko puta je deljen
+    private Integer shareCount = 0;
     private Integer commentCount = 0;
-    private Integer saveCount = 0;           // Koliko ljudi je sačuvalo video
+    private Integer saveCount = 0;
 
-    // Engagement analytics
-    private Double watchCompletionRate = 0.0; // % koji pogledaju do kraja
-    private Integer impressionCount = 0;      // Koliko puta je prikazan u feedu
+    private Double watchCompletionRate = 0.0;
+    private Integer impressionCount = 0;
 
-    // Virality tracking
     private boolean isTrending = false;
-    private Integer trendScore = 0;           // Algoritamski score za trending
+    private Integer trendScore = 0;
     private LocalDateTime trendingAt;
 
-    // Moderation
-    private boolean approved = true;
-    private boolean flagged = false;
 
-    // Timestamps
     @CreationTimestamp
     private LocalDateTime createdAt;
 
-    // Relationships
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<View> views = new ArrayList<>();
 
     @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
@@ -77,4 +67,15 @@ public class Video {
 
     @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Share> shares = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    private ModerationStatus moderationStatus = ModerationStatus.PENDING;
+
+    private String rejectionReason;
+    private LocalDateTime moderatedAt;
+
+    private String geographicRegion;
+
+    @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Comment> comments = new ArrayList<>();
 }

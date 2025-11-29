@@ -19,6 +19,10 @@ public class Like {
     @ManyToOne(fetch = FetchType.LAZY)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "video_id", nullable = false) // ✅ DODAJ OVO!
+    private Video video;
+
 
     @CreationTimestamp
     private LocalDateTime likedAt;
