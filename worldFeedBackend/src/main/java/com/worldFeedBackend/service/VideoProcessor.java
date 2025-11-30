@@ -1,5 +1,6 @@
 package com.worldFeedBackend.service;
 
+import com.worldFeedBackend.config.LocalVideoProcessor;
 import com.worldFeedBackend.dto.VideoProcessingStatus;
 import com.worldFeedBackend.dto.VideoReadyNotification;
 import com.worldFeedBackend.dto.VideoUploadRequest;
@@ -12,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 
@@ -23,56 +25,43 @@ public class VideoProcessor {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final VideoRepository videoRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final LocalVideoProcessor localVideoProcessor;
 
     @KafkaListener(topics = "video-upload-requests")
     public void processVideo(VideoUploadRequest request) {
-        log.info("Processing video: {}", request.getRequestId());
+        log.info("Processing video locally: {}", request.getRequestId());
 
+        processVideoAsync(request);
+    }
+
+    @Async
+    public void processVideoAsync(VideoUploadRequest request) {
         try {
-            // 1. Ažuriraj status → PROCESSING
             sendProcessingStatus(request, ProcessingStatus.PROCESSING, 10, "Video preprocessing");
 
-            // 2. Generiši thumbnail (ako nije dostavljen)
+            // 1. Generiši thumbnail lokalno
             if (request.getThumbnailUrl() == null) {
-                String thumbnailUrl = generateThumbnail(request.getVideoUrl());
-                // Ažuriraj video sa thumbnail URL
+                String thumbnailUrl = localVideoProcessor.generateThumbnail(request.getVideoUrl());
                 updateVideoThumbnail(request.getVideoId(), thumbnailUrl);
             }
 
-            // 3. Kompresija videa
             sendProcessingStatus(request, ProcessingStatus.PROCESSING, 50, "Video compression");
-            String compressedUrl = compressVideo(request.getVideoUrl());
 
-            // 4. AI Moderacija
+            // 2. Kompresuj video lokalno
+            String compressedUrl = localVideoProcessor.compressVideo(request.getVideoUrl());
+
             sendProcessingStatus(request, ProcessingStatus.PROCESSING, 80, "Content moderation");
+
+            // 3. Lokalna "AI" moderacija (mock)
             boolean isApproved = moderateContent(compressedUrl);
 
-            // 5. Video READY!
+            // 4. Finalizacija
             if (isApproved) {
                 sendProcessingStatus(request, ProcessingStatus.READY, 100, "Video approved and ready");
-
-                // Ažuriraj video status u bazi
-                Video video = videoRepository.findById(request.getVideoId()).orElseThrow();
-                video.setModerationStatus(ModerationStatus.APPROVED);
-                videoRepository.save(video);
-
-                // Pošalji notifikaciju
-                VideoReadyNotification notification = new VideoReadyNotification(
-                        request.getVideoId(),
-                        request.getUserId(),
-                        request.getCity(),
-                        request.getCountry(),
-                        true,
-                        LocalDateTime.now()
-                );
-                kafkaTemplate.send("video-ready-notifications", notification);
-
+                updateVideoStatus(request.getVideoId(), ModerationStatus.APPROVED, compressedUrl);
             } else {
-                sendProcessingStatus(request, ProcessingStatus.READY, 0, "Video rejected by moderation");
-
-                Video video = videoRepository.findById(request.getVideoId()).orElseThrow();
-                video.setModerationStatus(ModerationStatus.REJECTED);
-                videoRepository.save(video);
+                sendProcessingStatus(request, ProcessingStatus.READY, 0, "Video rejected");
+                updateVideoStatus(request.getVideoId(), ModerationStatus.REJECTED, compressedUrl);
             }
 
         } catch (Exception e) {
@@ -83,6 +72,7 @@ public class VideoProcessor {
 
     private void sendProcessingStatus(VideoUploadRequest request, ProcessingStatus status,
                                       Integer progress, String message) {
+        //  Ovo šalje real-time update korisniku
         VideoProcessingStatus statusUpdate = new VideoProcessingStatus(
                 request.getRequestId(),
                 request.getVideoId(),
@@ -100,21 +90,18 @@ public class VideoProcessor {
         );
     }
 
-    // TODO: Implementiraj ove metode
-    private String generateThumbnail(String videoUrl) {
-        // Generiši thumbnail iz videa
-        return videoUrl + "-thumbnail.jpg";
+    private void updateVideoStatus(Long videoId, ModerationStatus status, String videoUrl) {
+        Video video = videoRepository.findById(videoId).orElseThrow();
+        video.setModerationStatus(status);
+        video.setVideoUrl(videoUrl); // Ažuriraj sa komprimovanim URL-om
+        videoRepository.save(video);
     }
+
 
     private void updateVideoThumbnail(Long videoId, String thumbnailUrl) {
         Video video = videoRepository.findById(videoId).orElseThrow();
         video.setThumbnailUrl(thumbnailUrl);
         videoRepository.save(video);
-    }
-
-    private String compressVideo(String videoUrl) {
-        // Kompresuj video
-        return videoUrl + "-compressed.mp4";
     }
 
     private boolean moderateContent(String videoUrl) {

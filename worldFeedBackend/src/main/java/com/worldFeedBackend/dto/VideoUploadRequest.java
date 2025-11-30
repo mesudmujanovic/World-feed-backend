@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 public class VideoUploadRequest {
     private String requestId;
     private Long userId;
-    private Long videoId;  // Dodajemo videoId koji je već kreiran u bazi
+    private Long videoId;
     private String videoUrl;
     private String thumbnailUrl;
     private Double duration;

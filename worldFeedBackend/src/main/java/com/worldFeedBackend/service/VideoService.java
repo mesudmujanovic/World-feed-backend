@@ -14,10 +14,12 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 @Slf4j
@@ -27,26 +29,34 @@ public class VideoService {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final VideoRepository videoRepository;
     private final GeometryFactory geometryFactory;
-    private final UserRepository userRepository; // ✅ DODAJ OVO
+    private final UserRepository userRepository;
+
+    @Async
+    public CompletableFuture<VideoUploadResponse> uploadVideoAsync(VideoUploadRequest request, Long userId) {
+        try {
+            VideoUploadResponse response = uploadVideo(request, userId);
+            return CompletableFuture.completedFuture(response);
+        } catch (Exception e) {
+            return CompletableFuture.failedFuture(e);
+        }
+    }
 
     public VideoUploadResponse uploadVideo(VideoUploadRequest request, Long userId) {
         try {
             User user = userRepository.findById(userId)
                     .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
-            // ✅ KREIRAJ POINT IZ KOORDINATA
             Point location = geometryFactory.createPoint(
                     new Coordinate(request.getLongitude(), request.getLatitude())
             );
 
-            // 1. Snimi podatke u bazu
             Video video = Video.builder()
                     .videoUrl(request.getVideoUrl())
                     .thumbnailUrl(request.getThumbnailUrl())
                     .duration(request.getDuration())
-                    .location(location) // ✅ POSTGIS POINT
-                    .latitude(request.getLatitude()) // ✅ OBIČNE KOORDINATE
-                    .longitude(request.getLongitude()) // ✅ OBIČNE KOORDINATE
+                    .location(location)
+                    .latitude(request.getLatitude())
+                    .longitude(request.getLongitude())
                     .city(request.getCity())
                     .country(request.getCountry())
                     .user(user)
@@ -56,7 +66,6 @@ public class VideoService {
 
             Video savedVideo = videoRepository.save(video);
 
-            // 2. Pošalji na Kafka
             String requestId = UUID.randomUUID().toString();
 
             VideoUploadRequest kafkaMessage = new VideoUploadRequest(
