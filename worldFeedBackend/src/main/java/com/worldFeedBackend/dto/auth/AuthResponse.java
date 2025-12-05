@@ -1,4 +1,4 @@
-package com.worldFeedBackend.dto;
+package com.worldFeedBackend.dto.auth;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -6,10 +6,12 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@Builder
 @AllArgsConstructor
 @NoArgsConstructor
-@Builder
-public class UserResponseDto {
+public class AuthResponse {
     private Long id;
     private String username;
+    private String email;
+    private String type = "Bearer";
 }

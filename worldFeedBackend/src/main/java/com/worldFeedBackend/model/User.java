@@ -18,8 +18,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
-    @UniqueConstraint(columnNames = "username"),
-    @UniqueConstraint(columnNames = "email")
+        @UniqueConstraint(columnNames = "username"),
+        @UniqueConstraint(columnNames = "email")
 })
 @Data
 @NoArgsConstructor
@@ -49,6 +49,10 @@ public class User implements UserDetails {
     private String city;
     private String country;
 
+    // Storage management (NOVO!)
+    private Long storageUsedBytes = 0L;
+    private Long storageLimitBytes = 10L * 1024 * 1024 * 1024; // 10GB default
+
     // Statistics
     private Integer totalVideos = 0;
     private Integer totalViews = 0;
@@ -71,6 +75,9 @@ public class User implements UserDetails {
     private boolean verified = false;
     private boolean notificationsEnabled = true;
 
+    // Activity tracking (NOVO!)
+    private LocalDateTime lastActiveAt;
+
     // Timestamps
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -86,10 +93,13 @@ public class User implements UserDetails {
 
     @Override
     public boolean isAccountNonExpired() { return true; }
+
     @Override
     public boolean isAccountNonLocked() { return true; }
+
     @Override
     public boolean isCredentialsNonExpired() { return true; }
+
     @Override
     public boolean isEnabled() { return true; }
 }

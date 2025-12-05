@@ -5,6 +5,16 @@ spring:
     password: postgres
     driver-class-name: org.postgresql.Driver
 
+  cache:
+    type: redis
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+      timeout: 2000ms
+
   task:
     execution:
       pool:
@@ -51,3 +61,19 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
+redis:
+  cache:
+    videoViewPrefix: "view_count:"
+    videoLikePrefix: "like_count:"
+
+cloud:
+  b2:
+    endpoint: "https://s3.eu-central-003.backblazeb2.com"
+    region: "eu-central-003"
+    keyId: "YOUR_KEY_ID"
+    applicationKey: "YOUR_APP_KEY"
+    bucket: "your-bucket-name"
+
+  sightengine:
+    api_user: YOUR_USER
+    api_secret: YOUR_SECRET

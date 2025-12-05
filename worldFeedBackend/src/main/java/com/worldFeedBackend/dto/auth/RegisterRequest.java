@@ -1,4 +1,4 @@
-package com.worldFeedBackend.dto;
+package com.worldFeedBackend.dto.auth;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

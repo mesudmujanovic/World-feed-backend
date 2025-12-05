@@ -1,8 +1,8 @@
 package com.worldFeedBackend.controller;
 
-import com.worldFeedBackend.dto.AuthRequest;
-import com.worldFeedBackend.dto.AuthResponse;
-import com.worldFeedBackend.dto.RegisterRequest;
+import com.worldFeedBackend.dto.auth.AuthRequest;
+import com.worldFeedBackend.dto.auth.AuthResponse;
+import com.worldFeedBackend.dto.auth.RegisterRequest;
 import com.worldFeedBackend.model.User;
 import com.worldFeedBackend.repository.UserRepository;
 import com.worldFeedBackend.service.UserService;

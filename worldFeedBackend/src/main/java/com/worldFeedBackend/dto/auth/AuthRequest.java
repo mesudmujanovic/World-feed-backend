@@ -1,4 +1,4 @@
-package com.worldFeedBackend.dto;
+package com.worldFeedBackend.dto.auth;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
@@ -8,11 +8,10 @@ import lombok.NoArgsConstructor;
 
 @Data
 @Builder
-@AllArgsConstructor
-@NoArgsConstructor
 public class AuthRequest {
-    @NotBlank(message = "Email or username is required")
-    private String login;
+
+    @NotBlank(message = "Username or email is required")
+    private String usernameOrEmail;
 
     @NotBlank(message = "Password is required")
     private String password;
