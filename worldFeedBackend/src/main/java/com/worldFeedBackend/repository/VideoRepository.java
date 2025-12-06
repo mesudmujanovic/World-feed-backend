@@ -4,6 +4,7 @@ import com.worldFeedBackend.model.Video;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,42 +14,20 @@ import java.util.List;
 
 @Repository
 public interface VideoRepository extends JpaRepository<Video, Long> {
+    // OVA METODA: Spring Data JPA automatski generiše upit:
+    // "SELECT v.likeCount FROM Video v WHERE v.id = ?1"
+    // MORAŠ DA IMAŠ polje 'likeCount' u Video entitetu!
+    Integer findLikeCountById(Long videoId);
 
-    // Osnovni upiti
-    List<Video> findByUserId(Long userId);
-    Page<Video> findByUserId(Long userId, Pageable pageable);
+    // OVA METODA: Ažurira broj lajkova direktno u bazi
+    // @Modifying znači da menja podatke (nije SELECT)
+    // :delta može biti 1 (like) ili -1 (unlike)
+    @Modifying
+    @Query("UPDATE Video v SET v.likeCount = v.likeCount + :delta WHERE v.id = :videoId")
+    void updateLikeCount(@Param("videoId") Long videoId, @Param("delta") Integer delta);
 
-    // Geospatial upiti - SRŽ WORLD FEED!
-//    @Query(value = "SELECT v FROM Video v WHERE ST_DWithin(v.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), :radius) = true")
-//    Page<Video> findVideosNearLocation(@Param("lat") double latitude,
-//                                       @Param("lng") double longitude,
-//                                       @Param("radius") double radiusInMeters,
-//                                       Pageable pageable);
-
-    // Po gradu/državi
-    Page<Video> findByCity(String city, Pageable pageable);
-    Page<Video> findByCountry(String country, Pageable pageable);
-
-    // Trending upiti
-    List<Video> findByIsTrendingTrueOrderByTrendScoreDesc();
-    List<Video> findTop20ByOrderByTrendScoreDesc();
-    List<Video> findTop20ByOrderByViewCountDesc();
-    List<Video> findTop20ByOrderByShareCountDesc();
-
-    // Moderacija
-    Page<Video> findByModerationStatus(ModerationStatus status, Pageable pageable);
-    List<Video> findByModerationStatusAndCreatedAtBefore(ModerationStatus status, LocalDateTime date);
-
-    // Engagement analytics
-    @Query("SELECT v FROM Video v WHERE v.watchCompletionRate > :minRate ORDER BY v.viewCount DESC")
-    List<Video> findHighEngagementVideos(@Param("minRate") double minCompletionRate);
-
-    // Vremenski filteri
-    List<Video> findByCreatedAtAfter(LocalDateTime date);
-    Page<Video> findByCreatedAtAfter(LocalDateTime date, Pageable pageable);
-
-    // Brojanje za statistike
-    long countByUserId(Long userId);
-    long countByCity(String city);
-    long countByCountry(String country);
+    // OVA METODA: Vraća listu svih video ID-jeva i njihovih likeCount
+    // Koristi se za sinhronizaciju Redis ↔ PostgreSQL
+    @Query("SELECT v.id, v.likeCount FROM Video v")
+    List<Object[]> findAllVideoLikeCounts();
 }

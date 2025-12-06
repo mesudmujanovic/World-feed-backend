@@ -1,0 +1,21 @@
+ARHITEKTURA:
+java
+1. KORISNIK klikne like →
+2. PROVERA U REDIS: da li je već lajkovao? (SET user:{userId}:likes) →
+3. ATOMIČNA OPERACIJA: Redis INCR video:{videoId}:likes + SADD user:likes →
+4. KAFKA EVENT: LikeEvent(userId, videoId, timestamp) →
+5. RESPONSE: Vrati novi broj like-ova (iz Redis) →
+6. ASINHRONO: Kafka consumer snimi u PostgreSQL
+7. WEBSOCKET: Push owner-u o novom like-u
+PREDNOSTI:
+Brzi response (<50ms) - sve u Redis-u
+
+Konzistentnost - Kafka garantuje delivery
+
+Skalabilno - Redis može 100K ops/sec
+
+
+Broj niti	500 zahteva/sek	  2000 zahteva/sek (peak)	Memorija	Komentar
+800	         OK	                   OK	                 160MB	     Optimalno
+
+Jeftino - Redis $20 + PostgreSQL već imaš

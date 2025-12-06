@@ -1,9 +1,85 @@
+server:
+  tomcat:
+    threads:
+      max: 800
+      # Tomcat je web server unutar Spring Boot-a.
+      # Svaki HTTP zahtev se obrađuje u posebnoj niti (thread).
+      #
+      #   500 like-ova/sek × 2 (rezerva) = 1000 niti
+      #   Ali pravilo: max-threads = (zahtevi po sekundi × prosečno vreme odgovora u ms) / 1000
+      #   Npr: 500 zahteva × 50ms = 25 → 25 niti bi bilo dovoljno!
+      #   Ali mi stavljamo 800 jer:
+      #     1. Zahtevi nisu samo like-ovi (ima i drugih endpointa)
+      #     2. Ako neka operacija traje duže (npr 2s), ne blokira druge
+      #     3. Bolje više nego manje (nit je jeftin resurs)
+      #
+      # ŠTA BEZ OVOGA? Default je 200. Na 500 zahteva/sek, server bi:
+      #   - Queue-ovao zahteve (čekali bi u redu)
+      #   - Vraćao timeout errore (HTTP 503)
+      #   - Aplikacija bi bila spora
+
+    max-connections: 10000  # MAKSIMALNO KONEKCIJA U REDU
+    # ŠTA JE OVO? Broj zahteva koji mogu da čekaju ako su sve niti zauzete.
+    #
+    # Primer: Ako imaš 800 niti i sve su zauzete, a stigne 801. zahtev...
+    #   - Bez ovoga: Odmah odbijen (connection refused)
+    #   Sa ovim: Stane u queue i čeka da se nit oslobodi
+    #
+    # KOLIKO TREBA? Formula: max-connections = max-threads × 3
+    #   800 × 3 = 2400, ali mi stavljamo 10000 za sigurnost
+    #   Queue je u memoriji, ne košta skoro ništa
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/worldFeed
     username: postgres
     password: postgres
     driver-class-name: org.postgresql.Driver
+    hikari:
+      # HikariCP je connection pool - BAZEN KONEKCIJA KA BAZI
+      # Umesto da otvara/zatvara konekciju za svaki zahtev,
+      # drži "bazen" već otvorenih konekcija koje se reuse-uju
+      maximum-pool-size: 20  # MAKSIMALNO KONEKCIJA U BAZENU
+        # ZAŠTO 20? Pravila:
+        #   1. Formula: connections = (jezgra_baze × 2) + broj_diskova
+        #      Npr: 4 jezgra × 2 + 1 disk = 9 konekcija
+        #   2. PREVIŠE KONEKCIJA JE GORE OD PREMALO!
+        #      Svaka konekcija zauzima ~10MB RAM u PostgreSQL-u
+        #      100 konekcija = 1GB RAM!
+        #   3. PostgreSQL default max_connections = 100
+        #
+        # ŠTA BEZ OVOGA? Hikari default = 10. Za 500 zahteva/sek:
+        #   - 10 konekcija može da opsluži ~1000 transakcija/min
+      #   - 500 zahteva/sek = 30,000/min → POTPUNO NEADEKVATNO
+      #   - Konekcije bi čekale u redu, timeout-ovale
+      connection-timeout: 10000  # 10 SEKUNDI
+        # ŠTA JE OVO? Koliko dugo aplikacija čeka da dobije konekciju iz pool-a.
+        #
+        # Scenario: Svatih 20 konekcija su zauzete, dolazi 21. zahtev...
+        #   - Aplikacija čeka da se neka konekcija oslobodi
+        #   - Ako čeka duže od 10s → baci exception
+        #
+        # ZAŠTO 10s? Tipičan timeout je 30s, ali:
+      #   - Ako čekaš 30s za like, korisnik će otići
+      #   - Bolje brzo fail-ovati nego dugo čekati
+      idle-timeout: 600000  # 10 MINUTA
+        # ŠTA JE OVO? Ako konekcija stoji neiskorišćena 10 minuta, zatvori je.
+        #
+        # ZAŠTO? Da oslobodiš resurse. Aplikacija nije 24/7 pod opterećenjem.
+        # Noću ima malo korisnika → ne treba 20 konekcija
+      #
+      # BEZ OVOGA? Konekcije bi ostale zauzete zauvek (memory leak)
+      connection-test-query: SELECT 1
+        # ŠTA JE OVO? SQL upit koji se izvrši pre nego što se konekcija da aplikaciji.
+        #
+        # PROBLEM KOJI REŠAVA: Network partition, baza restart...
+        #   - Aplikacija uzme konekciju iz pool-a
+        #   - Konekcija je "mrtva" (baza pala/restartovala)
+        #   - Aplikacija pokuša query → GRESKA
+        #
+        # SA OVIM: Hikari pre davanja konekcije izvrši "SELECT 1"
+      #   - Ako prodje → konekcija dobra
+      #   - Ako fail → baci je i uzme novu
 
   cache:
     type: redis
@@ -31,14 +107,14 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create
       show-sql: true
       properties:
         hibernate:
           dialect: org.hibernate.spatial.dialect.postgis.PostgisPG95Dialect
 
   kafka:
-    bootstrap-servers: d4jn3t4or3ae7l6jcb60.any.eu-central-1.mpx.prd.cloud.redpanda.com:9092
+    bootstrap-servers: d4qak0ge5lrisl4hs9t0.any.us-east-1.mpx.prd.cloud.redpanda.com:9092
     properties:
       security:
         protocol: SASL_SSL
